@@ -2,8 +2,9 @@
 
 .PHONY: help install dev build check clean auth-hash secrets-encrypt vapid-keys \
         web-install web-dev web-build web-lint web-format web-typecheck web-pwa-assets \
-        monitor-check monitor-build monitor-test monitor-fmt monitor-lint \
+        monitor-check monitor-build monitor-build-chat monitor-build-set monitor-test monitor-fmt monitor-lint \
         monitor-run-chat monitor-run-set setup-env \
+        restart-service restart-chat restart-set \
         pm2-start pm2-reload pm2-stop pm2-status pm2-logs pm2-save
 
 help: ## Show available shortcuts
@@ -43,8 +44,14 @@ web-pwa-assets:
 monitor-check: ## Check the Rust workspace
 	cd blink-monitor && cargo check --workspace --all-targets
 
-monitor-build: ## Build release binaries
+monitor-build: ## Build release binaries (both chat-agent & set-agent)
 	cd blink-monitor && cargo build --release --workspace
+
+monitor-build-chat: ## Build chat-agent only (-j 1, low-RAM safe for chatserver)
+	cd blink-monitor && cargo build --release -p chat-agent -j 1
+
+monitor-build-set: ## Build set-agent only (for setserver)
+	cd blink-monitor && cargo build --release -p set-agent
 
 monitor-test: ## Run Rust tests
 	cd blink-monitor && cargo test --workspace
@@ -93,6 +100,28 @@ pm2-logs: ## Tail the PM2 web logs
 
 pm2-save: ## Persist the current PM2 process list
 	pm2 save
+
+restart-chat: ## Restart chat-agent systemd service (chatserver)
+	@if [ "$$(id -u)" -eq 0 ]; then systemctl restart chat-agent; else sudo systemctl restart chat-agent; fi
+	@systemctl is-active chat-agent
+
+restart-set: ## Restart set-agent systemd service (setserver)
+	@if [ "$$(id -u)" -eq 0 ]; then systemctl restart set-agent; else sudo systemctl restart set-agent; fi
+	@systemctl is-active set-agent
+
+restart-service: ## Restart active production services (chat-agent / set-agent / blink-web)
+	@if systemctl list-unit-files chat-agent.service >/dev/null 2>&1 && systemctl is-enabled chat-agent >/dev/null 2>&1; then \
+		echo "Restarting chat-agent..."; \
+		if [ "$$(id -u)" -eq 0 ]; then systemctl restart chat-agent; else sudo systemctl restart chat-agent; fi; \
+	fi
+	@if systemctl list-unit-files set-agent.service >/dev/null 2>&1 && systemctl is-enabled set-agent >/dev/null 2>&1; then \
+		echo "Restarting set-agent..."; \
+		if [ "$$(id -u)" -eq 0 ]; then systemctl restart set-agent; else sudo systemctl restart set-agent; fi; \
+	fi
+	@if command -v pm2 >/dev/null 2>&1 && pm2 describe blink-web >/dev/null 2>&1; then \
+		echo "Reloading blink-web (PM2)..."; \
+		pm2 reload blink-web --update-env; \
+	fi
 
 ## Aggregate
 

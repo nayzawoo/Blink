@@ -77,6 +77,67 @@ For production, `make pm2-start` serves the built PWA on `127.0.0.1:8787` and ng
 
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for local agent setup and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for PM2 and nginx reverse-proxy details.
 
+## Production Architecture & Update Guide (မြန်မာဘာသာ)
+
+Blink system တစ်ခုလုံးကို server ၂ လုံး (`chatserver` နဲ့ `setserver`) ပေါ်မှာ ခွဲပြီး run ထားပါတယ်။
+
+```mermaid
+flowchart LR
+  User["Browser / PWA\nblink.mm2d.xyz"] --> NginxChat["chatserver nginx\n:80/:443"]
+  NginxChat -->|"/"| Web["blink-web (PM2)\n127.0.0.1:8787"]
+  NginxChat -->|"/chat-api/"| ChatAgent["chat-agent (Rust)\n127.0.0.1:8790"]
+  NginxChat -->|"/set-api/"| SetNginx["setserver nginx\napi.mm2d.xyz/blink/"]
+  SetNginx --> SetAgent["set-agent (Rust)\n127.0.0.1:8788"]
+  NginxChat -->|"/stick-api/"| StickAPI["stick-ir-api (Rust)\n127.0.0.1:3020"]
+  StickAPI --> Stick["M5Stick (Orange)\nTV IR"]
+  M5["M5Stack (StackBig)"] --> SetNginx
+  M5 --> ChatAgent
+```
+
+### Server & Service Map
+
+| Server | Service | Manager | Port | Repo / Binary | ဘာလုပ်လဲ |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| **`chatserver`** | `blink-web` | PM2 | `127.0.0.1:8787` | `~/blink/web/dist` | Blink PWA dashboard (`blink.mm2d.xyz`) |
+| **`chatserver`** | `chat-agent` | systemd | `127.0.0.1:8790` | `~/blink/blink-monitor` (target) | `chatserver` CPU/RAM/disk/service monitor |
+| **`chatserver`** | `stick-ir-api` | systemd | `127.0.0.1:3020` | `/opt/stick-ir-api` | M5Stick Samsung TV IR command API |
+| **`setserver`** | `set-agent` | systemd | `127.0.0.1:8788` | `/opt/blink-monitor` → `~/blink/blink-monitor` | `setserver` CPU/RAM/disk/service monitor |
+
+> **`.env` ကို Git ထဲ လုံးဝ မထည့်ပါ။** Server ပေါ်က `blink-monitor/.env` ကိုသာ `chmod 600` နဲ့ ထိန်းထားပါ။
+
+### SSH ဝင်ပြီး Update / Build / Restart လုပ်နည်း
+
+```bash
+cd ~/blink
+git pull
+```
+
+**1) `chatserver` မှာ (RAM `1.9Gi` မို့ `-j 1` သုံးပါ):**
+```bash
+make monitor-build-chat   # chat-agent တစ်ခုတည်း low-RAM safe build
+make web-build            # Web PWA ပါ ပြင်ထားရင်
+make restart-service      # chat-agent + blink-web (PM2) auto-restart
+```
+
+**2) `setserver` မှာ:**
+```bash
+make monitor-build-set    # set-agent build
+make restart-set          # set-agent systemd restart
+```
+
+**3) အကုန်လုံး Build + Restart:**
+```bash
+make build                # Web PWA + Rust workspace နှစ်ခုလုံး build
+make restart-service      # လက်ရှိ server ပေါ်မှာ enabled ဖြစ်တဲ့ service အားလုံး restart
+```
+
+**4) Shortcut အားလုံး ကြည့်ရန်:**
+```bash
+make help
+```
+
+> မှတ်ချက်: GNU `make` က `--production` ဆိုတဲ့ flag ကို လက်မခံပါ — **`make restart-service`** လို့ တိုက်ရိုက် run ရုံနဲ့ လက်ရှိ server ပေါ်မှာ active ဖြစ်နေတဲ့ production service (`chat-agent`, `set-agent`, `blink-web`) တွေကို auto-detect လုပ်ပြီး restart ပေးပါတယ်။
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)

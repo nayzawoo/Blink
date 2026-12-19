@@ -33,7 +33,22 @@ make monitor-fmt       # format Rust
 make monitor-lint      # clippy with warnings denied
 make monitor-test      # Rust tests
 make pm2-start         # build PWA and serve it via PM2 on 127.0.0.1:8787
+make monitor-build-chat # build chat-agent only with -j 1 (low-RAM safe for chatserver 1.9Gi)
+make monitor-build-set  # build set-agent only (for setserver)
+make restart-chat       # restart chat-agent systemd unit + verify active
+make restart-set        # restart set-agent systemd unit + verify active
+make restart-service    # auto-detect & restart enabled chat-agent / set-agent / blink-web PM2
 ```
+
+## Production deploy notes (for AI assistants)
+
+- **Two production servers:**
+  - `chatserver` (`1.9Gi` RAM): hosts `blink-web` (PM2 `127.0.0.1:8787` from `~/blink/web/dist`), `chat-agent` (systemd `127.0.0.1:8790`), and `stick-ir-api` (systemd `127.0.0.1:3020`, separate Rust binary).
+  - `setserver` (`7.8Gi` RAM): hosts `set-agent` (systemd `127.0.0.1:8788`, proxied via `https://api.mm2d.xyz/blink/`).
+- **Preferred repo layout:** Keep this repo cloned at `~/blink` on both servers (`.env` files stay gitignored with `chmod 600`; never commit `target/` or secrets).
+- **Low-RAM rule:** On `chatserver` (`1.9Gi` RAM), always prefer `make monitor-build-chat` (`cargo build --release -p chat-agent -j 1`) instead of building the full workspace in parallel.
+- **No `--production` flag on `make`:** GNU `make` does not accept `--production`; use `make restart-service` (auto-detects enabled `chat-agent`, `set-agent`, and `blink-web` PM2) or `make restart-chat` / `make restart-set`.
+- **Consumers:** `chat-agent` and `set-agent` are used by **both** the Blink PWA (`blink.mm2d.xyz`) and the M5Stack (`StackBig`) display fallback. `stick-ir-api` is used by **both** Blink PWA (`/stick-api/`) and M5Stick (`Orange`). Never delete `/opt/blink-monitor` or `/opt/stick-ir-api` without first switching systemd units and verifying `/healthz`.
 
 ## Production ports
 
