@@ -107,6 +107,22 @@ flowchart LR
 
 ### SSH ဝင်ပြီး Update / Build / Restart လုပ်နည်း
 
+#### နည်းလမ်း (၁) — Interactive & Options script (`./deploy.sh`) ⭐ အကြံပြု
+
+```bash
+cd ~/blink
+./deploy.sh                  # Interactive menu (နံပါတ် 1–5 ရွေး + git pull Y/n မေး)
+./deploy.sh --production     # လက်ရှိ server auto-detect → pull + build + restart + /healthz
+./deploy.sh --chat           # chatserver: chat-agent (-j 1 low-RAM safe) + restart + healthz
+./deploy.sh --set            # setserver: set-agent + restart + healthz
+./deploy.sh --web            # Web PWA build + PM2 reload blink-web
+./deploy.sh --status         # systemd / PM2 / /healthz status စစ်ရန်
+./deploy.sh --no-pull --chat # git pull မလုပ်ဘဲ rebuild + restart
+./deploy.sh --help           # options အားလုံး အသေးစိတ်ပြ
+```
+
+#### နည်းလမ်း (၂) — `Makefile` shortcuts
+
 ```bash
 cd ~/blink
 git pull
@@ -136,7 +152,7 @@ make restart-service      # လက်ရှိ server ပေါ်မှာ enab
 make help
 ```
 
-> မှတ်ချက်: GNU `make` က `--production` ဆိုတဲ့ flag ကို လက်မခံပါ — **`make restart-service`** လို့ တိုက်ရိုက် run ရုံနဲ့ လက်ရှိ server ပေါ်မှာ active ဖြစ်နေတဲ့ production service (`chat-agent`, `set-agent`, `blink-web`) တွေကို auto-detect လုပ်ပြီး restart ပေးပါတယ်။
+> မှတ်ချက်: GNU `make` က `--production` ဆိုတဲ့ flag ကို လက်မခံပါ — **`./deploy.sh --production`** သို့မဟုတ် **`make restart-service`** ကို သုံးပါ။
 
 ## Documentation
 

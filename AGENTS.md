@@ -47,7 +47,7 @@ make restart-service    # auto-detect & restart enabled chat-agent / set-agent /
   - `setserver` (`7.8Gi` RAM): hosts `set-agent` (systemd `127.0.0.1:8788`, proxied via `https://api.mm2d.xyz/blink/`).
 - **Preferred repo layout:** Keep this repo cloned at `~/blink` on both servers (`.env` files stay gitignored with `chmod 600`; never commit `target/` or secrets).
 - **Low-RAM rule:** On `chatserver` (`1.9Gi` RAM), always prefer `make monitor-build-chat` (`cargo build --release -p chat-agent -j 1`) instead of building the full workspace in parallel.
-- **No `--production` flag on `make`:** GNU `make` does not accept `--production`; use `make restart-service` (auto-detects enabled `chat-agent`, `set-agent`, and `blink-web` PM2) or `make restart-chat` / `make restart-set`.
+- **No `--production` flag on `make`:** GNU `make` does not accept `--production`. Prefer `./deploy.sh --production` (or interactive `./deploy.sh` with no args) for SSH deployments — it supports `--production`, `--chat` (`-j 1`), `--set`, `--web`, `--status`, `--no-pull`, and `--help` with `/healthz` checks. Or use `make restart-service` / `make restart-chat` / `make restart-set`.
 - **Consumers:** `chat-agent` and `set-agent` are used by **both** the Blink PWA (`blink.mm2d.xyz`) and the M5Stack (`StackBig`) display fallback. `stick-ir-api` is used by **both** Blink PWA (`/stick-api/`) and M5Stick (`Orange`). Never delete `/opt/blink-monitor` or `/opt/stick-ir-api` without first switching systemd units and verifying `/healthz`.
 
 ## Production ports
